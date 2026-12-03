@@ -20,7 +20,7 @@ provider "helm" {
 module "aisia" {
   source = "../../"
 
-  image_tag = "v6.14.48"
+  image_tag = "v6.14.49"
   domain    = "client.aisia.fr"
   tier      = "saas"
 
