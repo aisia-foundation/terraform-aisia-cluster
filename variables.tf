@@ -22,7 +22,7 @@ variable "image_registry" {
 }
 
 variable "image_tag" {
-  description = "Tag d'image AISIA à déployer (ex. v6.14.49)."
+  description = "Tag d'image AISIA à déployer (ex. v6.14.50)."
   type        = string
 }
 
@@ -106,4 +106,56 @@ locals {
   }
   api_min = coalesce(var.api_replicas_min, local.tier_scaling[var.tier].min)
   api_max = coalesce(var.api_replicas_max, local.tier_scaling[var.tier].max)
+}
+
+# --------------------------------------------------------------------------- #
+# Inférence locale GPU (Ollama, vLLM) — v6.14.50                               #
+# --------------------------------------------------------------------------- #
+
+variable "ollama_cloud_image" {
+  description = "Image Ollama du Deployment cloud GPU (à épingler sur une version officielle vérifiée). Vide = absent."
+  type        = string
+  default     = ""
+}
+
+variable "vllm_cloud_image" {
+  description = "Image vLLM (API compatible OpenAI) du Deployment cloud GPU, à épingler sur une version officielle vérifiée. Vide = absent."
+  type        = string
+  default     = ""
+}
+
+variable "vllm_cloud_model" {
+  description = "Modèle à poids ouverts servi par vLLM (identifiant du dépôt de modèles). Obligatoire si vllm_cloud_image est renseignée."
+  type        = string
+  default     = ""
+}
+
+variable "gpu_count_per_pod" {
+  description = "GPUs demandés par pod d'inférence (nvidia.com/gpu) ; vLLM l'utilise aussi en --tensor-parallel-size. Au plus le nombre de GPU du nœud (profil <classe>-x<n>)."
+  type        = number
+  default     = 1
+}
+
+variable "gpu_inference_replicas" {
+  description = "Nombre de réplicas des Deployments d'inférence GPU."
+  type        = number
+  default     = 1
+}
+
+variable "gpu_model_store_path" {
+  description = "Chemin du magasin de modèles sur les nœuds GPU : disque LOCAL du nœud (hostPath), jamais NFS."
+  type        = string
+  default     = "/var/lib/aisia/models"
+}
+
+variable "node_selector_ollama_cloud" {
+  description = "nodeSelector du Deployment Ollama cloud. Défaut : étiquette des modules cloud ; Scaleway Kapsule utilise la clé aisia.fr/ollama-cloud."
+  type        = map(string)
+  default     = { aisia_ollama_cloud = "yes" }
+}
+
+variable "node_selector_vllm" {
+  description = "nodeSelector du Deployment vLLM cloud. Défaut : étiquette des modules cloud ; Scaleway Kapsule utilise la clé aisia.fr/vllm."
+  type        = map(string)
+  default     = { aisia_vllm = "yes" }
 }

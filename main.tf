@@ -15,6 +15,15 @@ resource "kubernetes_namespace" "aisia" {
 }
 
 locals {
+  # Tier « cloud » du routage local-first (app/local_runtime/cloud_tier.py) :
+  # variables posées seulement si le service correspondant est créé.
+  cloud_tier_env = merge(
+    local.ollama_cloud_enabled ? { OLLAMA_CLOUD_HOST = "http://aisia-ollama-cloud.${local.ns}.svc:11434" } : {},
+    local.vllm_cloud_enabled ? {
+      VLLM_CLOUD_URL   = "http://aisia-vllm-cloud.${local.ns}.svc:8000/v1"
+      VLLM_CLOUD_MODEL = var.vllm_cloud_model
+    } : {},
+  )
   ns = var.create_namespace ? kubernetes_namespace.aisia[0].metadata[0].name : var.namespace
   common_labels = {
     "app.kubernetes.io/part-of"    = "aisia"
@@ -50,7 +59,7 @@ resource "kubernetes_deployment" "api" {
             container_port = 8000
           }
           dynamic "env" {
-            for_each = var.extra_env
+            for_each = merge(local.cloud_tier_env, var.extra_env)
             content {
               name  = env.key
               value = env.value

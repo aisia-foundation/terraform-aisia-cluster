@@ -8,7 +8,7 @@
 
 # terraform-aisia-cluster
 
-> **Runtime mesuré le 8 décembre 2026** : `/health` **v6.14.49**. Registry public **6.14.49**, publié le 3 décembre 2026. Le code privé du monolithe est **v6.14.50** et n'est pas cette publication. Le tableau est un catalogue daté, pas un nombre de modèles utilisables — module cœur — déployer AISIA sur Kubernetes existant
+> **v6.14.49** · code **v6.14.50** (worktree candidat non tagué), registry/images LIVE encore **v6.14.49** — module cœur — déployer AISIA sur Kubernetes existant
 
 ## Cœur d'AISIA (identité produit)
 
@@ -22,10 +22,10 @@ puis cloud si nécessaire — via `BanditRouter`, pas un simple reverse-proxy.
 | vs proxy LLM | AISIA |
 |--------------|-------|
 | 1 provider fixe | **174** moteurs IA |
-| Catalogue modèles | **9568** modèles |
-| Modèles locaux dans ce catalogue daté | **44** / 167 catalogués |
+| Catalogue modèles | **31133** modèles |
+| Modèles locaux configurés (`enabled: true`) | **26** / 103 catalogués |
 | Stateless | Qdrant + audit AI Act + multi-tenant |
-| SaaS opaque | Déployable Swarm/K8s — runtime mesuré **v6.14.49** le 8 décembre 2026 |
+| SaaS opaque | Déployable Swarm/K8s — runtime **v6.14.49** · code **v6.14.50** |
 
 Documentation : [README racine](../../../../README.md) ·
 [Product Identity](../../../../specification/03-Project-State/Product-Identity-AISIA.md)
@@ -73,9 +73,9 @@ Publié sur le Terraform Registry sous `terraform-kubernetes-aisia`.
 ```hcl
 module "aisia" {
   source  = "aisia-foundation/cluster/aisia"
-  version = "6.14.49"
+  version = "6.14.50"
 
-  image_tag          = "v6.14.49"
+  image_tag          = "v6.14.50"
   domain             = "client.aisia.fr"
   tier               = "saas"     # free | saas | baas | paas
   enable_autoscaling = true
@@ -101,7 +101,7 @@ Le `tier` dérive les bornes HPA par défaut (surcharge possible via
 
 | Nom | Type | Défaut | Description |
 |-----|------|--------|-------------|
-| `image_tag` | string | — (requis) | Tag d'image AISIA (ex. `v6.14.49`) |
+| `image_tag` | string | — (requis) | Tag d'image AISIA (ex. `v6.14.50`) |
 | `namespace` | string | `aisia` | Namespace cible |
 | `create_namespace` | bool | `true` | Créer le namespace |
 | `image_registry` | string | `registry.aisia.fr` | Registry des images |
@@ -115,6 +115,14 @@ Le `tier` dérive les bornes HPA par défaut (surcharge possible via
 | `backup_schedule` | string | `0 3 * * *` | Cron backups (vide = off) |
 | `storage_class` | string | `""` | StorageClass des PV |
 | `extra_env` | map(string) | `{}` | Env supplémentaires API |
+| `ollama_cloud_image` | Image Ollama du service cloud GPU (à épingler sur une version officielle) ; vide = absent | `string` | `""` | non |
+| `vllm_cloud_image` | Image vLLM du service cloud GPU (à épingler) ; vide = absent | `string` | `""` | non |
+| `vllm_cloud_model` | Modèle à poids ouverts servi par vLLM (obligatoire si `vllm_cloud_image`) | `string` | `""` | non |
+| `gpu_model_store_path` | Magasin de modèles sur les nœuds GPU (disque local, jamais NFS) | `string` | `"/var/lib/aisia/models"` | non |
+| `gpu_count_per_pod` | GPUs par pod d'inférence (`nvidia.com/gpu`, `--tensor-parallel-size`) | `number` | `1` | non |
+| `gpu_inference_replicas` | Réplicas des Deployments d'inférence GPU | `number` | `1` | non |
+| `node_selector_ollama_cloud` | nodeSelector Ollama cloud (Scaleway : `aisia.fr/ollama-cloud`) | `map(string)` | `{ aisia_ollama_cloud = "yes" }` | non |
+| `node_selector_vllm` | nodeSelector vLLM cloud (Scaleway : `aisia.fr/vllm`) | `map(string)` | `{ aisia_vllm = "yes" }` | non |
 
 ## Outputs
 
@@ -126,6 +134,12 @@ Le `tier` dérive les bornes HPA par défaut (surcharge possible via
 | `public_url` | URL publique (si `domain`) |
 | `autoscaling` | Bornes de scaling effectives |
 | `tier` | Tier appliqué |
+| `ollama_cloud_service` | Service Ollama cloud GPU (vide si désactivé) |
+| `vllm_cloud_service` | Service vLLM cloud GPU (vide si désactivé) |
+
+## Inférence locale GPU (v6.14.50)
+
+Deployments **optionnels** (désactivés par défaut) pour les modèles à poids ouverts sur les nœuds GPU provisionnés par les modules cloud (`gpu_pools`) : `ollama_cloud_image` et/ou `vllm_cloud_image` créent un Deployment et un Service, placés par `node_selector_ollama_cloud` / `node_selector_vllm` (étiquettes `aisia_ollama_cloud`, `aisia_vllm` ; Scaleway : `aisia.fr/ollama-cloud`, `aisia.fr/vllm`), avec tolérance du taint `nvidia.com/gpu` et limite `nvidia.com/gpu = gpu_count_per_pod`. Les modèles sont lus en hostPath sur le disque local du nœud, jamais NFS. Transmettre le profil matériel avec `extra_env = module.<cloud>.aisia_env` (`AISIA_HARDWARE_PROFILE`). Quand un service est créé, le module pose lui-même `OLLAMA_CLOUD_HOST` / `VLLM_CLOUD_URL` / `VLLM_CLOUD_MODEL` sur l'application (tier « cloud » du routage local-first, lu seulement s'il répond ; sans service, aucune variable). Le device plugin NVIDIA (ou GPU Operator) doit exister dans le cluster ; les images ne sont pas imposées. Non prouvé sans déploiement réel : exposition effective de `nvidia.com/gpu` et démarrage de vLLM.
 
 ## Prérequis
 
@@ -155,7 +169,7 @@ MPL-2.0 — voir [LICENSE](./LICENSE).
 | `namespace` | `string` | `"aisia"` | Namespace Kubernetes cible (créé si create_namespace=true). |
 | `create_namespace` | `bool` | `true` | Créer le namespace (false si géré ailleurs). |
 | `image_registry` | `string` | `"registry.aisia.fr"` | Registry des images AISIA (ex. registry.aisia.fr ou ghcr.io/aisia). |
-| `image_tag` | `string` | `—` | Tag d'image AISIA à déployer (ex. v6.14.49). |
+| `image_tag` | `string` | `—` | Tag d'image AISIA à déployer (ex. v6.14.50). |
 | `domain` | `string` | `""` | Domaine public de l'instance (ex. client.aisia.fr). Vide = pas d'Ingress. |
 | `tier` | `string` | `"saas"` | Tier d'exploitation : free | saas | baas | paas. Pilote les valeurs par défaut de scaling/ressources. |
 | `api_replicas_min` | `number` | `null` | Replicas min de l'API (HPA). null = dérivé du tier. |
@@ -167,6 +181,14 @@ MPL-2.0 — voir [LICENSE](./LICENSE).
 | `backup_schedule` | `string` | `"0 3 * * *"` | Cron des backups CrateDB/Qdrant/Redis vers le stockage objet. Vide = désactivé. |
 | `storage_class` | `string` | `""` | StorageClass pour les volumes persistants (CrateDB/Qdrant/Redis). Vide = défaut du cluster. |
 | `extra_env` | `map(string)` | `{}` | Variables d'environnement supplémentaires injectées dans l'API. |
+| `ollama_cloud_image` | `string` | `""` | Image Ollama du Deployment cloud GPU (à épingler sur une version officielle vérifiée). Vide = absent. |
+| `vllm_cloud_image` | `string` | `""` | Image vLLM (API compatible OpenAI) du Deployment cloud GPU, à épingler sur une version officielle vérifiée. Vide = absent. |
+| `vllm_cloud_model` | `string` | `""` | Modèle à poids ouverts servi par vLLM (identifiant du dépôt de modèles). Obligatoire si vllm_cloud_image est renseignée. |
+| `gpu_count_per_pod` | `number` | `1` | GPUs demandés par pod d'inférence (nvidia.com/gpu) ; vLLM l'utilise aussi en --tensor-parallel-size. Au plus le nombre de GPU du nœud (profil <classe>-x<n>). |
+| `gpu_inference_replicas` | `number` | `1` | Nombre de réplicas des Deployments d'inférence GPU. |
+| `gpu_model_store_path` | `string` | `"/var/lib/aisia/models"` | Chemin du magasin de modèles sur les nœuds GPU : disque LOCAL du nœud (hostPath), jamais NFS. |
+| `node_selector_ollama_cloud` | `map(string)` | `{ aisia_ollama_cloud = "yes" }` | nodeSelector du Deployment Ollama cloud. Défaut : étiquette des modules cloud ; Scaleway Kapsule utilise la clé aisia.fr/ollama-cloud. |
+| `node_selector_vllm` | `map(string)` | `{ aisia_vllm = "yes" }` | nodeSelector du Deployment vLLM cloud. Défaut : étiquette des modules cloud ; Scaleway Kapsule utilise la clé aisia.fr/vllm. |
 
 ### Outputs (parité `outputs.tf`)
 
@@ -178,6 +200,8 @@ MPL-2.0 — voir [LICENSE](./LICENSE).
 | `public_url` | URL publique (si domain fourni). |
 | `autoscaling` | Bornes de scaling effectives (min/max) appliquées. |
 | `tier` | Tier d'exploitation appliqué. |
+| `ollama_cloud_service` | Nom du Service Ollama cloud GPU (port 11434) ; vide s'il est désactivé. |
+| `vllm_cloud_service` | Nom du Service vLLM cloud GPU (port 8000, API compatible OpenAI) ; vide s'il est désactivé. |
 <!-- END_TF_DOCS -->
 
 <!-- TF-MODULE-DOCS:09_publications -->
@@ -187,24 +211,24 @@ MPL-2.0 — voir [LICENSE](./LICENSE).
 - **Référence API** : [api.aisia.fr/docs](https://api.aisia.fr/docs)
 - **Provider Terraform** : [aisia-foundation/aisia](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs)
 - **Guide d'implémentation** : [getting-started](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs/guides/getting-started)
-- **Version module / code** : **v6.14.49**
-- **PROD LIVE documentaire** : **v6.14.49** (runtime mesuré le 8 décembre 2026 ; le code privé du monolithe est v6.14.50 et n'est pas cette publication)
+- **Version module / code** : **v6.14.50**
+- **PROD LIVE documentaire** : **v6.14.49** (runtime cluster ; distinct du tag module)
 
 <!-- TF-REGISTRY-STATUS -->
 ## Statut publication registry (honnête)
 
-> Mesuré à la régénération docs · **version code TF** **v6.14.49** (`VERSION` modules + provider) · runtime mesuré **v6.14.49** le 8 décembre 2026.
+> Mesuré à la régénération docs · **version code TF** **v6.14.50** (`VERSION` modules + provider) · PROD LIVE documentaire **v6.14.49**.
 
 | Artefact | Repo | Public registry.terraform.io |
 |----------|------|------------------------------|
-| Provider `aisia-foundation/aisia` | `6.14.49` | **6.14.49** |
-| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.49` | **6.14.49** |
-| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.49` | **6.14.49** |
-| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.49` | **6.14.49** |
-| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.49` | **6.14.49** |
-| Module `terraform-google-aisia` (`aisia/google`) | `6.14.49` | **6.14.49** |
-| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.49` | **6.14.49** |
-| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.49` | **6.14.49** |
+| Provider `aisia-foundation/aisia` | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-google-aisia` (`aisia/google`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.50` | **6.14.49** ❌ écart |
 
 HCP privé (`app.terraform.io/AISIA`) : modules + provider publiés via `scripts/ops/publish_terraform.sh --apply` (mesuré hors ce tableau). Le module Google public se vérifie sur l'API registry avant d'écrire une couverture. Une version publiée ne dit pas que le produit est complet.
 
