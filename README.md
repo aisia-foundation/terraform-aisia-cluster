@@ -8,7 +8,7 @@
 
 # terraform-aisia-cluster
 
-> **v6.14.53** — module cœur — déployer AISIA sur Kubernetes existant
+> **v6.14.54** — module cœur — déployer AISIA sur Kubernetes existant
 
 ## Cœur d'AISIA (identité produit)
 
@@ -74,9 +74,9 @@ Publié sur le Terraform Registry sous `aisia-foundation/cluster/aisia`.
 ```hcl
 module "aisia" {
   source  = "aisia-foundation/cluster/aisia"
-  version = "6.14.53"
+  version = "6.14.54"
 
-  image_tag          = "v6.14.53"
+  image_tag          = "v6.14.54"
   domain             = "client.aisia.fr"
   tier               = "saas"     # free | saas | baas | paas
   enable_autoscaling = true
@@ -102,7 +102,7 @@ Le `tier` dérive les bornes HPA par défaut (surcharge possible via
 
 | Nom | Type | Défaut | Description |
 |-----|------|--------|-------------|
-| `image_tag` | string | — (requis) | Tag d'image AISIA (ex. `v6.14.53`) |
+| `image_tag` | string | — (requis) | Tag d'image AISIA (ex. `v6.14.54`) |
 | `namespace` | string | `aisia` | Namespace cible |
 | `create_namespace` | bool | `true` | Créer le namespace |
 | `image_registry` | string | `registry.aisia.fr` | Registry des images |
@@ -170,7 +170,7 @@ MPL-2.0 — voir [LICENSE](./LICENSE).
 | `namespace` | `string` | `"aisia"` | Namespace Kubernetes cible (créé si create_namespace=true). |
 | `create_namespace` | `bool` | `true` | Créer le namespace (false si géré ailleurs). |
 | `image_registry` | `string` | `"registry.aisia.fr"` | Registry des images AISIA (ex. registry.aisia.fr ou ghcr.io/aisia). |
-| `image_tag` | `string` | `—` | Tag d'image AISIA à déployer (ex. v6.14.53). |
+| `image_tag` | `string` | `—` | Tag d'image AISIA à déployer (ex. v6.14.54). |
 | `domain` | `string` | `""` | Domaine public de l'instance (ex. client.aisia.fr). Vide = pas d'Ingress. |
 | `tier` | `string` | `"saas"` | Tier d'exploitation : free | saas | baas | paas. Pilote les valeurs par défaut de scaling/ressources. |
 | `api_replicas_min` | `number` | `null` | Replicas min de l'API (HPA). null = dérivé du tier. |
@@ -212,12 +212,12 @@ MPL-2.0 — voir [LICENSE](./LICENSE).
 - **Référence API** : [aisia.fr/docs/api](https://aisia.fr/docs/api)
 - **Provider Terraform** : [aisia-foundation/aisia](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs)
 - **Guide d'implémentation** : [getting-started](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs/guides/getting-started)
-- **Version du module** : **v6.14.53**
+- **Version du module** : **v6.14.54**
 
 <!-- TF-REGISTRY-STATUS -->
 ## Version et registre public
 
-Cette page documente la version **v6.14.53**, commune au provider et aux modules. La page du registre indique la dernière version publiée.
+Cette page documente la version **v6.14.54**, commune au provider et aux modules. La page du registre indique la dernière version publiée.
 
 | Artefact | Registre public |
 |----------|-----------------|
